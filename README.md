@@ -1,12 +1,12 @@
 # Amazon SMT Music Companion
 
-A Firefox extension that plays shop and "black market" music from *Shin Megami Tensei* and *Persona* games while you browse Amazon.
+A Firefox extension that plays shop and "black market" music from various *Atlus* games while you browse Amazon.
 
 ## What it does
 
 Music starts by itself when you open Amazon and pauses when you switch to a tab that isn't Amazon. A small "Now Playing" message on the page tells you which track is on.
 
-Click the toolbar icon to turn the music on or off, change the volume, pick a track or get a random one. The popup and the message are both styled to match the games.
+Click the toolbar icon to turn the music on or off, change the volume, pick a track or get a random one.
 
 ## Install
 
