@@ -235,7 +235,7 @@ chrome.runtime.onConnect.addListener((port) => {
             syncPlaybackState();
         });
     } else if (port.name === 'keep-alive') {
-        port.onMessage.addListener(() => { /* Nothing to do. Getting the message is enough. */ });
+        port.onMessage.addListener(() => { /* The ping itself keeps this script awake. */ });
     }
 });
 
@@ -251,7 +251,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 // Wake up every 30 seconds so Firefox doesn't unload this script mid-song.
 chrome.alarms.create('heartbeat', { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener(() => { /* Nothing to do. Waking up is the point. */ });
+chrome.alarms.onAlarm.addListener(() => { /* The alarm itself keeps this script awake. */ });
 
 // Check again whenever the user changes window, tab or page.
 chrome.windows.onFocusChanged.addListener((windowId) => {

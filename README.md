@@ -2,15 +2,15 @@
 
 A Firefox extension that plays shop and "black market" music from *Shin Megami Tensei* and *Persona* games while you browse Amazon.
 
-## Core Features
+## What it does
 
-- **Contextual Playback**: Music starts automatically on Amazon and pauses when switching to non-Amazon tabs.
-- **Themed UI**: Popup interface and in-page "Now Playing" notifications.
-- **Playback Controls**: Toggle power, adjust volume, select specific tracks, or randomize via the toolbar popup.
+Music starts by itself when you open Amazon and pauses when you switch to a tab that isn't Amazon. A small "Now Playing" message on the page tells you which track is on.
 
-## Installation
+Click the toolbar icon to turn the music on or off, change the volume, pick a track or get a random one. The popup and the message are both styled to match the games.
 
-1. Clone or download this repository.
+## Install
+
+1. Clone or download this repo.
 2. Go to `about:debugging` in Firefox (version 142 or newer).
 3. Click **This Firefox** > **Load Temporary Add-on**.
 4. Select `manifest.json`.
