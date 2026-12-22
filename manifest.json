@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Amazon SMT Music Companion",
-    "description": "Plays music from a selection of black market/shopping related tracks from ATLUS' various games (SMT 4, SMT 3, P1 and P3 so far) while browsing Amazon. Complete with a popup UI to control the music.",
+    "description": "Plays shop and black market music from Shin Megami Tensei, Persona and other Atlus games while you browse Amazon.",
     "version": "5.0.0",
     "icons": {
         "16": "assets/icon-16.png",

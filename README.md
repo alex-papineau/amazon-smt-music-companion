@@ -11,9 +11,9 @@ A Firefox extension that plays shop and "black market" music from *Shin Megami T
 ## Installation
 
 1. Clone or download this repository.
-2. Go to `about:debugging` in Firefox.
+2. Go to `about:debugging` in Firefox (version 142 or newer).
 3. Click **This Firefox** > **Load Temporary Add-on**.
 4. Select `manifest.json`.
-5. Visit any Amazon domain to activate.
+5. Visit a supported Amazon site: .com, .ca, .co.uk, .de, .fr, .it, .es or .co.jp.
 
 NOT YET A PERMANENT PLUGIN SORRY

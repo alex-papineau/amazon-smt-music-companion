@@ -60,22 +60,6 @@ function getDefaultTrackUrl() {
     return getTrackUrl(CONFIG.TRACKS[CONFIG.DEFAULT_TRACK_INDEX].filename);
 }
 
-// Pick any track at random. Pass in a URL to make sure you don't get that one.
-function getRandomTrackUrl(excludeTrackUrl) {
-    if (CONFIG.TRACKS.length <= 1) {
-        return getTrackUrl(CONFIG.TRACKS[0].filename);
-    }
-
-    let randomIndex;
-    let newTrackUrl;
-    do {
-        randomIndex = Math.floor(Math.random() * CONFIG.TRACKS.length);
-        newTrackUrl = getTrackUrl(CONFIG.TRACKS[randomIndex].filename);
-    } while (newTrackUrl === excludeTrackUrl);
-
-    return newTrackUrl;
-}
-
 // Every track in random order (Fisher-Yates shuffle).
 function getShuffledTrackUrls() {
     const urls = CONFIG.TRACKS.map(t => getTrackUrl(t.filename));

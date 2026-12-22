@@ -216,12 +216,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ success: true });
         }
         return false;
-    } else if (message.type === 'FORCE_PLAY') {
-        chrome.storage.local.set({ enabled: true });
-        return false;
-    } else if (message.type === 'FORCE_PAUSE') {
-        chrome.storage.local.set({ enabled: false });
-        return false;
     } else if (message.type === 'USER_INTERACTED') {
         if (audioPlayer && audioPlayer.paused) {
             syncPlaybackState();
