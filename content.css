@@ -15,11 +15,11 @@
     padding: 10px 20px;
     font-family: 'Megaten20XX', monospace;
     z-index: 999999;
-    animation: slide-in 0.5s ease-out;
+    animation: smt4-slide-in 0.5s ease-out;
     pointer-events: none;
 }
 
-.toast-header {
+#smt4-toast .toast-header {
     font-size: 11px;
     font-weight: bold;
     border-bottom: 1px solid #fff;
@@ -27,11 +27,11 @@
     letter-spacing: 2px;
 }
 
-.toast-body {
+#smt4-toast .toast-body {
     font-size: 11px;
 }
 
-@keyframes slide-in {
+@keyframes smt4-slide-in {
     from {
         transform: translateX(120%);
     }
@@ -41,7 +41,7 @@
     }
 }
 
-.fade-out {
+#smt4-toast.fade-out {
     opacity: 0;
     transition: opacity 1s ease-in;
 }

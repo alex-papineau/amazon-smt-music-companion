@@ -15,6 +15,7 @@ const PLAY_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="current
 const PAUSE_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
 
 let isCurrentlyOnAmazon = false;
+let isSeeking = false;
 
 // Populate track list from CONFIG
 function populateTracks() {
@@ -34,7 +35,7 @@ chrome.storage.local.get(['enabled', 'volume', 'track', 'repeat'], (data) => {
     const isEnabled = data.enabled !== false;
     updateToggleIcon(isEnabled, true);
 
-    volumeSlider.value = data.volume || 50;
+    volumeSlider.value = data.volume ?? 50;
     trackSelect.value = data.track || getDefaultTrackUrl();
 
     updateRepeatState(!!data.repeat);
@@ -65,11 +66,7 @@ function updateMarketStatus(isAmazon) {
 async function checkAmazonTab() {
     try {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-        const url = tab?.url || "";
-        const isAmazon = url.includes('amazon.com') || url.includes('amazon.ca') || url.includes('amazon.co.uk') ||
-            url.includes('amazon.de') || url.includes('amazon.fr') || url.includes('amazon.it') ||
-            url.includes('amazon.es') || url.includes('amazon.co.jp');
-        updateMarketStatus(isAmazon);
+        updateMarketStatus(isAmazonUrl(tab?.url));
     } catch (e) {
         console.error("Popup checkAmazonTab failed", e);
     }
@@ -91,7 +88,7 @@ function updateProgress() {
                 updateMarketStatus(isAmazon);
             }
             if (duration > 0) {
-                progressBar.value = (currentTime / duration) * 100;
+                if (!isSeeking) progressBar.value = (currentTime / duration) * 100;
                 timeDisplay.textContent = `${formatTime(currentTime)} / ${formatTime(duration)}`;
             }
             chrome.storage.local.get('enabled', (data) => {
@@ -104,13 +101,24 @@ function updateProgress() {
 // Start polling for progress while popup is open
 const progressInterval = setInterval(updateProgress, 400);
 
+// Hold the thumb still while dragging; seek once on release
 progressBar.addEventListener('input', () => {
-    const seekTo = progressBar.value;
-    chrome.runtime.sendMessage({ type: 'SEEK_TRACK', progress: parseFloat(seekTo) });
+    isSeeking = true;
+});
+
+progressBar.addEventListener('change', () => {
+    isSeeking = false;
+    chrome.runtime.sendMessage({ type: 'SEEK_TRACK', progress: parseFloat(progressBar.value) });
+});
+
+// 'change' does not fire when the thumb is dropped where it started
+document.addEventListener('pointerup', () => {
+    isSeeking = false;
 });
 
 function updateToggleIcon(enabled, actualPaused) {
-    toggleBtn.innerHTML = (enabled && !actualPaused) ? PAUSE_ICON : PLAY_ICON;
+    // Icon shows what a click does; the status icon shows whether audio is playing
+    toggleBtn.innerHTML = enabled ? PAUSE_ICON : PLAY_ICON;
 
     if (enabled) {
         toggleBtn.classList.add('active-power');

@@ -11,13 +11,8 @@ let isPopupOpen = false;
 let isSyncing = false;
 let pendingSync = false;
 
-// URL validation helper
-function isAmazonUrl(url) {
-    if (!url) return false;
-    return url.includes('amazon.com') || url.includes('amazon.ca') || url.includes('amazon.co.uk') ||
-        url.includes('amazon.de') || url.includes('amazon.fr') || url.includes('amazon.it') ||
-        url.includes('amazon.es') || url.includes('amazon.co.jp');
-}
+const MAX_LOAD_ERRORS = 3;
+let loadErrors = 0;
 
 // Get display name from track URL or filename
 function getTrackDisplayName(urlOrFilename) {
@@ -38,9 +33,9 @@ async function initSession() {
         const local = await chrome.storage.local.get(['enabled', 'volume', 'track', 'repeat']);
 
         if (!session.sessionInitialized) {
-            // Fresh browser session: generate a newly shuffled deck and pick a fresh starting track
+            // Fresh browser session: shuffle a new deck and resume the saved track, if any
             shuffleQueue = getShuffledTrackUrls();
-            const initialTrack = shuffleQueue.shift();
+            const initialTrack = local.track || shuffleQueue.shift();
 
             if (chrome.storage.session) {
                 await chrome.storage.session.set({
@@ -123,7 +118,7 @@ async function syncPlaybackState() {
 
         // Apply volume
         if (volume !== undefined) {
-            audioPlayer.volume = Math.max(0, Math.min(1, (volume || 50) / 100));
+            audioPlayer.volume = Math.max(0, Math.min(1, volume / 100));
         }
 
         // Apply loop / repeat mode
@@ -141,13 +136,12 @@ async function syncPlaybackState() {
         if (shouldPlay) {
             if (audioPlayer.paused && currentTrackUrl) {
                 console.log('Starting playback');
-                try {
-                    await audioPlayer.play();
-                } catch (err) {
+                // Not awaited: play() stays pending while data loads, which would block later syncs
+                audioPlayer.play().catch(err => {
                     if (err.name !== 'AbortError') {
                         console.error('Playback start error:', err);
                     }
-                }
+                });
             }
         } else {
             if (!audioPlayer.paused) {
@@ -175,6 +169,23 @@ audioPlayer.onended = async () => {
         console.log('Track ended, advancing to next track in shuffle queue...');
         await advanceToNextTrack();
     }
+};
+
+audioPlayer.onplaying = () => {
+    loadErrors = 0;
+};
+
+// Skip a track that fails to load. After repeated failures (e.g. offline), stop
+// and forget the source so the next sync event tries again.
+audioPlayer.onerror = async () => {
+    console.error('Track failed to load:', currentTrackUrl);
+    loadErrors++;
+    if (loadErrors > MAX_LOAD_ERRORS) {
+        loadErrors = 0;
+        currentTrackUrl = '';
+        return;
+    }
+    await advanceToNextTrack();
 };
 
 // Message bus
@@ -256,10 +267,7 @@ chrome.alarms.onAlarm.addListener(() => { /* Keep awake */ });
 
 // Window & Tab lifecycle
 chrome.windows.onFocusChanged.addListener((windowId) => {
-    if (windowId === chrome.windows.WINDOW_ID_NONE && isPopupOpen) {
-        // Focus shifted to extension popup; do not treat as loss of focus
-        return;
-    }
+    // Always record focus; syncPlaybackState keeps playing while the popup is open
     isBrowserFocused = (windowId !== chrome.windows.WINDOW_ID_NONE);
     syncPlaybackState();
 });

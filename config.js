@@ -35,6 +35,17 @@ const CONFIG = {
     DEFAULT_TRACK_INDEX: 0
 };
 
+// Keep in sync with content_scripts.matches in manifest.json
+const AMAZON_HOST = /(^|\.)amazon\.(com|ca|co\.uk|de|fr|it|es|co\.jp)$/;
+
+function isAmazonUrl(url) {
+    try {
+        return AMAZON_HOST.test(new URL(url).hostname);
+    } catch (e) {
+        return false;
+    }
+}
+
 // Helper to get full URL for a track
 function getTrackUrl(trackFilename) {
     if (!trackFilename) return '';
