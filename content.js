@@ -1,4 +1,5 @@
-// Notify background that a valid Amazon page is loaded
+// Let the background script know we're on Amazon. It replies with the current track,
+// which we show once per tab.
 chrome.runtime.sendMessage({ type: 'AMAZON_VISITED' }, (response) => {
     if (response && response.trackName) {
         const hasShownToast = sessionStorage.getItem('smt4_toast_shown');
@@ -15,39 +16,39 @@ const userInteracted = () => {
 document.addEventListener('click', userInteracted, { once: true });
 document.addEventListener('keydown', userInteracted, { once: true });
 
-// Keep-alive connection for Firefox background script
+// Firefox unloads background scripts that look idle, and that would stop the music.
+// Staying connected and sending a ping every 15 seconds keeps ours running.
 let port = null;
 
 function connectKeepAlive() {
   port = chrome.runtime.connect({ name: 'keep-alive' });
   port.onDisconnect.addListener(() => {
     console.log("Keep-alive port disconnected. Attempting to reconnect...");
-    setTimeout(connectKeepAlive, 5000); // Reconnect after 5 seconds
+    setTimeout(connectKeepAlive, 5000);
   });
 }
 
 connectKeepAlive();
 
-// Periodic ping to keep background alive in Firefox MV3
 setInterval(() => {
   if (port) {
     try {
       port.postMessage({ type: 'ping' });
     } catch (e) {
-      // Port might be closed, handled by onDisconnect
+      // The connection dropped. onDisconnect will set up a new one.
     }
   }
 }, 15000);
 
 
-// Listen for track changes from background
+// Show the message again whenever the track changes.
 chrome.runtime.onMessage.addListener((message) => {
   if (message.type === 'TRACK_CHANGED' && message.trackName) {
     showSamuraiToast(message.trackName);
   }
 });
 
-// Create a stylish toast notification
+// Show "Now Playing" in the corner of the page.
 function showSamuraiToast(trackName) {
   const existingToast = document.getElementById('smt4-toast');
   if (existingToast) {
@@ -68,7 +69,7 @@ function showSamuraiToast(trackName) {
   toast.appendChild(body);
   document.body.appendChild(toast);
 
-  // Remove after 5 seconds
+  // Leave it up for 4 seconds, then take a second to fade out.
   setTimeout(() => {
     toast.classList.add('fade-out');
     setTimeout(() => toast.remove(), 1000);

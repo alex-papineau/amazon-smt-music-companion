@@ -35,7 +35,7 @@ const CONFIG = {
     DEFAULT_TRACK_INDEX: 0
 };
 
-// Keep in sync with content_scripts.matches in manifest.json
+// If you add a country here, add it to content_scripts in manifest.json too.
 const AMAZON_HOST = /(^|\.)amazon\.(com|ca|co\.uk|de|fr|it|es|co\.jp)$/;
 
 function isAmazonUrl(url) {
@@ -46,7 +46,7 @@ function isAmazonUrl(url) {
     }
 }
 
-// Helper to get full URL for a track
+// Turn a filename into a full URL. Full URLs are returned as they are.
 function getTrackUrl(trackFilename) {
     if (!trackFilename) return '';
     if (trackFilename.startsWith('http://') || trackFilename.startsWith('https://')) {
@@ -55,12 +55,12 @@ function getTrackUrl(trackFilename) {
     return CONFIG.BASE_URL + trackFilename;
 }
 
-// Get default track URL
+// The track to use when nothing else has been picked.
 function getDefaultTrackUrl() {
     return getTrackUrl(CONFIG.TRACKS[CONFIG.DEFAULT_TRACK_INDEX].filename);
 }
 
-// Pick a random track from the list, optionally excluding one
+// Pick any track at random. Pass in a URL to make sure you don't get that one.
 function getRandomTrackUrl(excludeTrackUrl) {
     if (CONFIG.TRACKS.length <= 1) {
         return getTrackUrl(CONFIG.TRACKS[0].filename);
@@ -76,7 +76,7 @@ function getRandomTrackUrl(excludeTrackUrl) {
     return newTrackUrl;
 }
 
-// Generate a full Fisher-Yates shuffled list of all track URLs
+// Every track in random order (Fisher-Yates shuffle).
 function getShuffledTrackUrls() {
     const urls = CONFIG.TRACKS.map(t => getTrackUrl(t.filename));
     for (let i = urls.length - 1; i > 0; i--) {
@@ -86,7 +86,7 @@ function getShuffledTrackUrls() {
     return urls;
 }
 
-// Advance to the next track in the queue, replenishing the deck when empty
+// Take the next track from the queue. When the queue runs out, shuffle everything and start over.
 function getNextTrackUrl(currentUrl, queue = []) {
     let remainingQueue = (queue || []).filter(url => url !== currentUrl);
     if (remainingQueue.length === 0) {

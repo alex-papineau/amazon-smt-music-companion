@@ -9,7 +9,7 @@
 
 <body class="smt-hud themed">
     <div class="hud-container">
-        <!-- HEADER / STATUS SECTION -->
+        <!-- Logo, title and whether we're on Amazon -->
         <header>
             <div class="hud-header">
                 <div class="status-indicator">
@@ -22,13 +22,13 @@
             <div style="padding-top: 5px;" id="market-status" class="connection-status">INITIALIZING...</div>
         </header>
 
-        <!-- MAIN PLAYER CORE -->
+        <!-- Track picker and seek bar -->
         <main class="player-core">
             <div class="track-info">
                 <label class="hud-label">SONG SELECT</label>
                 <div class="select-wrapper">
                     <select id="track-select">
-                        <!-- Dynamically populated -->
+                        <!-- popup.js adds the tracks -->
                     </select>
                 </div>
             </div>
@@ -43,11 +43,13 @@
             </div>
         </main>
 
-        <!-- CONTROL DASHBOARD -->
+        <!-- Buttons and volume -->
         <section class="control-dashboard">
             <div class="primary-controls">
                 <button id="toggle-btn" class="glow-btn" title="Toggle Power">
-                    <!-- Icon inserted by JS -->
+                    <!-- popup.css shows one of these at a time -->
+                    <svg class="play-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <svg class="pause-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
                 </button>
                 <div class="aux-controls">
                     <button id="restart-btn" class="icon-btn" title="Restart Track">RESTART</button>

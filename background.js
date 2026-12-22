@@ -1,4 +1,4 @@
-// Amazon SMT Music Companion - Background Engine
+// Plays the music and decides when it should start or stop.
 
 let audioPlayer = new Audio();
 audioPlayer.loop = false;
@@ -14,7 +14,7 @@ let pendingSync = false;
 const MAX_LOAD_ERRORS = 3;
 let loadErrors = 0;
 
-// Get display name from track URL or filename
+// Look up the readable name for a track. Accepts a full URL or just the filename.
 function getTrackDisplayName(urlOrFilename) {
     if (!urlOrFilename) return "Unknown Track";
     const filename = urlOrFilename.split('/').pop();
@@ -22,27 +22,21 @@ function getTrackDisplayName(urlOrFilename) {
     return trackObj ? trackObj.name : "Unknown Track";
 }
 
-// Initialize session state and track queue
+// Set up the shuffle queue and fill in any settings that are missing.
 async function initSession() {
     try {
-        let session = {};
-        if (chrome.storage.session) {
-            session = await chrome.storage.session.get(['sessionInitialized', 'shuffleQueue']);
-        }
-
+        const session = await chrome.storage.session.get(['sessionInitialized', 'shuffleQueue']);
         const local = await chrome.storage.local.get(['enabled', 'volume', 'track', 'repeat']);
 
         if (!session.sessionInitialized) {
-            // Fresh browser session: shuffle a new deck and resume the saved track, if any
+            // The browser was just opened. Shuffle everything, but pick up the last track if there was one.
             shuffleQueue = getShuffledTrackUrls();
             const initialTrack = local.track || shuffleQueue.shift();
 
-            if (chrome.storage.session) {
-                await chrome.storage.session.set({
-                    sessionInitialized: true,
-                    shuffleQueue
-                });
-            }
+            await chrome.storage.session.set({
+                sessionInitialized: true,
+                shuffleQueue
+            });
 
             await chrome.storage.local.set({
                 enabled: local.enabled ?? true,
@@ -51,7 +45,7 @@ async function initSession() {
                 repeat: local.repeat ?? false
             });
         } else {
-            // Restored session: keep stored queue
+            // Firefox unloaded this script and started it again, so carry on with the same queue.
             shuffleQueue = session.shuffleQueue || getShuffledTrackUrls();
             if (!local.track) {
                 const nextTrack = shuffleQueue.shift() || getDefaultTrackUrl();
@@ -63,7 +57,7 @@ async function initSession() {
     }
 }
 
-// Determine if the active tab in the currently focused normal window is Amazon
+// Is the user looking at Amazon in the window they used last?
 async function isAmazonActiveInFocusedWindow() {
     try {
         const lastWin = await chrome.windows.getLastFocused({ populate: true, windowTypes: ['normal'] });
@@ -79,7 +73,7 @@ async function isAmazonActiveInFocusedWindow() {
     return false;
 }
 
-// Notify the active Amazon tab when the track changes
+// Tell the open Amazon tab which track is on, so it can show "Now Playing".
 async function notifyActiveAmazonTabOfTrack(trackName) {
     try {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
@@ -89,19 +83,18 @@ async function notifyActiveAmazonTabOfTrack(trackName) {
     } catch (e) {}
 }
 
-// Advance to next track in the deck queue
+// Move on to the next track in the queue.
 async function advanceToNextTrack() {
     const { nextTrack, remainingQueue } = getNextTrackUrl(currentTrackUrl, shuffleQueue);
     shuffleQueue = remainingQueue;
 
-    if (chrome.storage.session) {
-        chrome.storage.session.set({ shuffleQueue }).catch(() => {});
-    }
+    chrome.storage.session.set({ shuffleQueue }).catch(() => {});
 
     await chrome.storage.local.set({ track: nextTrack });
 }
 
-// Atomic synchronization of playback state
+// Make the player match the saved settings and the current tab.
+// Only one run at a time. If something changes halfway through, it runs again at the end.
 async function syncPlaybackState() {
     if (isSyncing) {
         pendingSync = true;
@@ -113,18 +106,17 @@ async function syncPlaybackState() {
         const { enabled, volume, track, repeat } = await chrome.storage.local.get(['enabled', 'volume', 'track', 'repeat']);
         const isAmazon = await isAmazonActiveInFocusedWindow();
 
-        // Music plays strictly when enabled, window is focused (or popup is open), and active tab is Amazon
+        // Only play if the user has it switched on, is in the browser, and is on Amazon.
+        // Opening our popup still counts as being in the browser.
         const shouldPlay = (enabled !== false) && (isBrowserFocused || isPopupOpen) && isAmazon;
 
-        // Apply volume
         if (volume !== undefined) {
             audioPlayer.volume = Math.max(0, Math.min(1, volume / 100));
         }
 
-        // Apply loop / repeat mode
         audioPlayer.loop = !!repeat;
 
-        // Apply track source if changed
+        // Setting src restarts the track, so leave it alone unless the track really changed.
         const trackUrl = getTrackUrl(track);
         if (trackUrl && trackUrl !== currentTrackUrl) {
             console.log(`Loading track: ${trackUrl}`);
@@ -132,11 +124,11 @@ async function syncPlaybackState() {
             audioPlayer.src = trackUrl;
         }
 
-        // Apply playback
         if (shouldPlay) {
             if (audioPlayer.paused && currentTrackUrl) {
                 console.log('Starting playback');
-                // Not awaited: play() stays pending while data loads, which would block later syncs
+                // Don't await this. On a slow connection play() can hang, and then we couldn't
+                // pause or change tracks until it finished.
                 audioPlayer.play().catch(err => {
                     if (err.name !== 'AbortError') {
                         console.error('Playback start error:', err);
@@ -162,7 +154,7 @@ async function syncPlaybackState() {
     }
 }
 
-// Handle track ended (advances deck if repeat is off)
+// When a track finishes, play the next one unless repeat is on.
 audioPlayer.onended = async () => {
     const { repeat } = await chrome.storage.local.get('repeat');
     if (!repeat) {
@@ -175,8 +167,9 @@ audioPlayer.onplaying = () => {
     loadErrors = 0;
 };
 
-// Skip a track that fails to load. After repeated failures (e.g. offline), stop
-// and forget the source so the next sync event tries again.
+// If a track won't load, try the next one. If several fail in a row we're probably offline,
+// so give up for now. Clearing currentTrackUrl means we try again the next time the user
+// switches tabs, loads a page or changes a setting.
 audioPlayer.onerror = async () => {
     console.error('Track failed to load:', currentTrackUrl);
     loadErrors++;
@@ -188,7 +181,7 @@ audioPlayer.onerror = async () => {
     await advanceToNextTrack();
 };
 
-// Message bus
+// Messages from the popup and from Amazon pages.
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'AMAZON_VISITED') {
         chrome.storage.local.get(['track']).then(({ track }) => {
@@ -238,7 +231,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
 });
 
-// Port connections (popup and keep-alive)
+// The popup holds a connection open, which is how we know when it closes.
+// Amazon pages connect too, to stop Firefox from unloading this script.
 chrome.runtime.onConnect.addListener((port) => {
     if (port.name === 'popup') {
         isPopupOpen = true;
@@ -247,11 +241,11 @@ chrome.runtime.onConnect.addListener((port) => {
             syncPlaybackState();
         });
     } else if (port.name === 'keep-alive') {
-        port.onMessage.addListener(() => { /* Keep alive ping */ });
+        port.onMessage.addListener(() => { /* Nothing to do. Getting the message is enough. */ });
     }
 });
 
-// React to storage changes
+// The popup saves settings to storage, and we pick up the changes here.
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') {
         if (changes.track && changes.track.newValue) {
@@ -261,13 +255,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
     }
 });
 
-// Browser alarms
+// Wake up every 30 seconds so Firefox doesn't unload this script mid-song.
 chrome.alarms.create('heartbeat', { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener(() => { /* Keep awake */ });
+chrome.alarms.onAlarm.addListener(() => { /* Nothing to do. Waking up is the point. */ });
 
-// Window & Tab lifecycle
+// Check again whenever the user changes window, tab or page.
 chrome.windows.onFocusChanged.addListener((windowId) => {
-    // Always record focus; syncPlaybackState keeps playing while the popup is open
+    // Remember this even while the popup is open, or we'd miss the user switching to another app.
     isBrowserFocused = (windowId !== chrome.windows.WINDOW_ID_NONE);
     syncPlaybackState();
 });
@@ -286,7 +280,7 @@ chrome.tabs.onRemoved.addListener(() => {
     setTimeout(syncPlaybackState, 50);
 });
 
-// Initial boot
+// Get everything going when the script loads.
 (async () => {
     await initSession();
     try {

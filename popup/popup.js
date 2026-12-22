@@ -1,4 +1,4 @@
-// Connect to background to hold popup focus state
+// Stay connected while the popup is open, so the background script knows not to pause.
 const popupPort = chrome.runtime.connect({ name: 'popup' });
 
 const volumeSlider = document.getElementById('volume-slider');
@@ -11,13 +11,10 @@ const marketStatus = document.getElementById('market-status');
 const progressBar = document.getElementById('progress-bar');
 const timeDisplay = document.getElementById('time-display');
 
-const PLAY_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
-const PAUSE_ICON = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
-
 let isCurrentlyOnAmazon = false;
 let isSeeking = false;
 
-// Populate track list from CONFIG
+// Fill the dropdown with every track.
 function populateTracks() {
     trackSelect.innerHTML = '';
     CONFIG.TRACKS.forEach(track => {
@@ -28,7 +25,7 @@ function populateTracks() {
     });
 }
 
-// Load initial settings
+// Show the saved settings when the popup opens.
 chrome.storage.local.get(['enabled', 'volume', 'track', 'repeat'], (data) => {
     populateTracks();
 
@@ -98,10 +95,10 @@ function updateProgress() {
     });
 }
 
-// Start polling for progress while popup is open
+// Keep the time and seek bar up to date. This stops by itself when the popup closes.
 const progressInterval = setInterval(updateProgress, 400);
 
-// Hold the thumb still while dragging; seek once on release
+// Don't move the slider while the user is dragging it. Jump to the new spot when they let go.
 progressBar.addEventListener('input', () => {
     isSeeking = true;
 });
@@ -111,15 +108,14 @@ progressBar.addEventListener('change', () => {
     chrome.runtime.sendMessage({ type: 'SEEK_TRACK', progress: parseFloat(progressBar.value) });
 });
 
-// 'change' does not fire when the thumb is dropped where it started
+// If they let go right where they started, 'change' never fires, so catch that here.
 document.addEventListener('pointerup', () => {
     isSeeking = false;
 });
 
 function updateToggleIcon(enabled, actualPaused) {
-    // Icon shows what a click does; the status icon shows whether audio is playing
-    toggleBtn.innerHTML = enabled ? PAUSE_ICON : PLAY_ICON;
-
+    // popup.css swaps the play and pause icons based on this class. The button shows what a
+    // click will do. The logo at the top shows whether music is playing right now.
     if (enabled) {
         toggleBtn.classList.add('active-power');
     } else {
@@ -169,7 +165,7 @@ repeatBtn.addEventListener('click', () => {
     chrome.storage.local.set({ repeat: newState });
 });
 
-// Sync UI when storage updates externally
+// The track can change while the popup is open, for example when a song ends.
 chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local') {
         if (changes.track) {
